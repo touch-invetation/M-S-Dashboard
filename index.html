@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>قائمة الحضور | محسن وشيخة</title>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#5b6b3f;--g2:#46532e;--p:#ecc8c2;--p2:#b58079;--bg:#f1e6d2;--card:#fffdf8;--red:#c0645a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--g);font:400 16px/1.6 'Tajawal','Segoe UI',Tahoma,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+h1{margin:0;text-align:center;font:700 34px/1.3 'Aref Ruqaa','Amiri',serif;color:var(--g)}
+.sub{text-align:center;color:var(--p2);margin:2px 0 22px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.st{background:var(--card);border:1px solid var(--p);border-radius:16px;padding:12px 6px;text-align:center}
+.st b{display:block;font:700 30px/1.1 'Tajawal',sans-serif;color:var(--g);font-variant-numeric:tabular-nums}
+.st span{font-size:13px;color:var(--p2)}
+.st.big{background:var(--g);border-color:var(--g)}.st.big b,.st.big span{color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar input{flex:1 1 200px;height:44px;padding:0 14px;border:1px solid var(--p);border-radius:12px;background:var(--card);font:inherit;color:var(--g)}
+.bar input:focus{outline:2px solid var(--g);outline-offset:1px}
+.tabs{display:flex;gap:6px}
+.tabs button,.btn{height:44px;padding:0 14px;border:1px solid var(--p);border-radius:12px;background:var(--card);color:var(--g);font:500 15px 'Tajawal',sans-serif;cursor:pointer}
+.tabs button.on{background:var(--g);border-color:var(--g);color:#fff}
+.btn:hover,.tabs button:hover{border-color:var(--g)}
+.list{background:var(--card);border:1px solid var(--p);border-radius:16px;overflow:hidden}
+.row{display:grid;grid-template-columns:34px 1fr auto auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid #f1e2dc}
+.row:first-child{border-top:0}
+.row .n{color:var(--p2);font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.row .nm{font-weight:700;word-break:break-word}
+.row .tm{font-size:12px;color:#9a9a8a;white-space:nowrap}
+.tag{font-size:13px;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.tag.y{background:#e6ecd9;color:var(--g2)}.tag.no{background:#f7dedb;color:var(--red)}
+.empty{padding:34px 14px;text-align:center;color:var(--p2)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--p2)}
+.err{background:#f7dedb;color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:none}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:26px 1fr auto}.row .tm{grid-column:2/4;margin-top:-6px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>قائمة تأكيد الحضور</h1>
+  <p class="sub">حفل زفاف محسن وشيخة · الجمعة 1 يناير 2027</p>
+
+  <div class="stats">
+    <div class="st big"><b id="sGuests">0</b><span>إجمالي الحضور</span></div>
+    <div class="st"><b id="sYes">0</b><span>ردود بالحضور</span></div>
+    <div class="st"><b id="sNo">0</b><span>اعتذارات</span></div>
+    <div class="st"><b id="sAll">0</b><span>كل الردود</span></div>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div class="bar">
+    <input id="q" type="search" placeholder="ابحث عن اسم…" aria-label="بحث">
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-f="all">الكل</button>
+      <button type="button" data-f="yes">سيحضر</button>
+      <button type="button" data-f="no">معتذر</button>
+    </div>
+  </div>
+
+  <div class="list" id="list"><div class="empty">جاري التحميل…</div></div>
+
+  <div class="foot">
+    <span id="upd"></span>
+    <span>
+      <button type="button" class="btn" id="csv">تنزيل Excel</button>
+    </span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var C={apiKey:"AIzaSyBxzEKOQ8NrNqgeJp1XePLEsbEKXdXHla4",projectId:"my-wedding-cards",collection:"rsvp_mohsen_shaikha"};
+  var rows=[],filter="all",$=function(i){return document.getElementById(i)};
+
+  function url(tok){
+    return "https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(C.projectId)+
+      "/databases/(default)/documents/"+encodeURIComponent(C.collection)+
+      "?pageSize=300&key="+encodeURIComponent(C.apiKey)+(tok?"&pageToken="+encodeURIComponent(tok):"");
+  }
+  function val(f){if(!f)return null;if("stringValue" in f)return f.stringValue;if("integerValue" in f)return +f.integerValue;
+    if("booleanValue" in f)return f.booleanValue;if("timestampValue" in f)return f.timestampValue;return null}
+
+  function load(){
+    var all=[];
+    (function page(tok){
+      fetch(url(tok)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+      .then(function(d){
+        (d.documents||[]).forEach(function(doc){var f=doc.fields||{};
+          all.push({name:val(f.name)||"—",attending:val(f.attending)===true,guests:+(val(f.guests)||0),at:val(f.createdAt)||doc.createTime||""})});
+        if(d.nextPageToken)return page(d.nextPageToken);
+        all.sort(function(a,b){return (b.at||"").localeCompare(a.at||"")});
+        rows=all;$("err").style.display="none";render();
+        $("upd").textContent="آخر تحديث: "+new Date().toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"});
+      }).catch(function(e){
+        var m=String(e.message)==="403"?"لا توجد صلاحية لقراءة الردود. تأكد من قواعد Firebase.":"تعذّر تحميل الردود، تأكد من الاتصال بالإنترنت.";
+        $("err").textContent=m;$("err").style.display="block";
+        if(!rows.length)$("list").innerHTML='<div class="empty">—</div>';
+      });
+    })();
+  }
+
+  function fmt(t){if(!t)return"";var d=new Date(t);if(isNaN(d))return"";
+    return d.toLocaleDateString("ar",{day:"numeric",month:"short"})+" · "+d.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+  function render(){
+    var yes=rows.filter(function(r){return r.attending});
+    $("sAll").textContent=rows.length;$("sYes").textContent=yes.length;
+    $("sNo").textContent=rows.length-yes.length;
+    $("sGuests").textContent=yes.reduce(function(s,r){return s+r.guests},0);
+    var q=$("q").value.trim().toLowerCase();
+    var v=rows.filter(function(r){return (filter==="all"||(filter==="yes")===r.attending)&&(!q||r.name.toLowerCase().indexOf(q)>-1)});
+    if(!v.length){$("list").innerHTML='<div class="empty">'+(rows.length?"لا توجد نتائج":"لا توجد ردود بعد")+'</div>';return}
+    $("list").innerHTML=v.map(function(r,i){
+      var tag=r.attending?'<span class="tag y">سيحضر · '+r.guests+(r.guests>1?" أشخاص":" شخص")+'</span>':'<span class="tag no">معتذر</span>';
+      return '<div class="row"><span class="n">'+(i+1)+'</span><span class="nm">'+esc(r.name)+'</span>'+tag+'<span class="tm">'+fmt(r.at)+'</span></div>'
+    }).join("");
+  }
+
+  function csv(){
+    var lines=[["الاسم","الحالة","عدد الحضور","وقت الرد"]].concat(rows.map(function(r){
+      return [r.name,r.attending?"سيحضر":"معتذر",r.guests,fmt(r.at)]}));
+    var txt="﻿"+lines.map(function(l){return l.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\r\n");
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));
+    a.download="حضور-محسن-وشيخة.csv";document.body.appendChild(a);a.click();a.remove();
+  }
+
+  [].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.addEventListener("click",function(){
+    filter=b.getAttribute("data-f");[].forEach.call(document.querySelectorAll(".tabs button"),function(x){x.classList.toggle("on",x===b)});render()})});
+  $("q").addEventListener("input",render);
+  $("csv").addEventListener("click",csv);
+
+  /* ===== Live updates (Firestore realtime), with polling as a fallback ===== */
+  var poll=null,live=false;
+  function startPolling(){if(poll)return;load();poll=setInterval(load,10000);}
+  function stamp(){$("upd").textContent="● مباشر · آخر تحديث: "+new Date().toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit",second:"2-digit"});}
+  function startLive(){
+    var V="10.12.2",base="https://www.gstatic.com/firebasejs/"+V+"/";
+    Promise.all([import(base+"firebase-app.js"),import(base+"firebase-firestore.js")]).then(function(m){
+      var app=m[0].initializeApp({apiKey:C.apiKey,projectId:C.projectId},"guests-live");
+      var db=m[1].getFirestore(app);
+      m[1].onSnapshot(m[1].collection(db,C.collection),function(snap){
+        live=true;if(poll){clearInterval(poll);poll=null;}
+        var all=[];
+        snap.forEach(function(doc){var f=doc.data()||{},t=f.createdAt;
+          all.push({name:f.name||"—",attending:f.attending===true,guests:+(f.guests||0),
+            at:t&&t.toDate?t.toDate().toISOString():(t||"")});});
+        all.sort(function(a,b){return (b.at||"").localeCompare(a.at||"")});
+        rows=all;$("err").style.display="none";render();stamp();
+      },function(){live=false;startPolling();});
+    }).catch(function(){startPolling();});
+  }
+  load();startLive();
+  setTimeout(function(){if(!live)startPolling();},8000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&!live)load();});
+})();
+</script>
+</body>
+</html>
